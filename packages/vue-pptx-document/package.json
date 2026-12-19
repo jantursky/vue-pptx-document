@@ -19,6 +19,19 @@
   },
   "type": "module",
   "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "import": [
+        "./dist/import.d.ts"
+      ],
+      "testing": [
+        "./dist/testing.d.ts"
+      ],
+      "package.json": [
+        "./package.json"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -63,15 +76,19 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && size-limit",
+    "build": "vite build && node scripts/trim-define-component.js && size-limit",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test:coverage": "vitest run --coverage",
     "test:browser": "vitest run --config vitest.browser.config.ts",
+    "api:check": "(api-extractor run -c api-extractor.index.json || (diff -u etc/index.api.md node_modules/.cache/api-extractor/index.api.md; exit 1)) && (api-extractor run -c api-extractor.import.json || (diff -u etc/import.api.md node_modules/.cache/api-extractor/import.api.md; exit 1))",
+    "api:update": "api-extractor run -c api-extractor.index.json --local && api-extractor run -c api-extractor.import.json --local",
+    "test:bundle": "vitest run test/bundle",
     "lint:package": "publint --strict && attw --pack . --profile esm-only",
     "prepublishOnly": "bun run typecheck && bun run test && bun run test:browser && bun run build && bun run lint:package && bun run test:pack",
     "test:pack": "node scripts/pack-test.js",
+    "test:bun": "bun scripts/bun-smoke.js",
     "size": "size-limit",
     "bench": "node scripts/bench.js"
   },
@@ -94,6 +111,7 @@
     "@vitest/browser-playwright": "5.1.0",
     "@vitest/coverage-v8": "5.1.0",
     "@vue/test-utils": "^2",
+    "axe-core": "^4",
     "happy-dom": "^21.0.4",
     "playwright": "^1.65.0",
     "publint": "^0.3.25",

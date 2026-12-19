@@ -79,3 +79,14 @@ it('keeps its layout', async () => {
 ## Round trips
 
 The importer reads every file the library writes. This repository renders each demo and docs deck, imports it and compares it to the model it came from, so a change that the writer and the importer disagree on fails CI. The same check works for your own decks: render, read with `readPptx()`, and compare `deck.model` to `renderToModel()`.
+
+## Check objects and metadata
+
+Use `findObjects` to assert on what isn't text: a chart's title and series, a picture's alt text, a table's rows. `altTexts`, `notesBySlide` and `documentLanguage` read the accessibility and document properties back from the file, so a test can check that a deck is described for assistive technology.
+
+```ts
+const deck = await readPptx(await renderToBuffer(Report))
+expect(findObjects(deck, 'chart')[0]).toMatchObject({ slide: 1, title: 'Sales', type: 'bar' })
+expect(altTexts(deck)).toEqual([{ slide: 1, text: 'Quarterly sales chart' }])
+expect(documentLanguage(deck)).toBe('ar-SA')
+```

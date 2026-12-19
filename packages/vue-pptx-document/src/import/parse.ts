@@ -977,6 +977,8 @@ export const parsePptx = async (input: PptxInput, options: ParseOptions = {}): P
     if (attr(root, 'show') === '0') slide.hidden = true
     const section = sectionOf.get(attr(id, 'id') ?? '')
     if (section) slide.section = section
+    const title = attr(child(root, 'p:cSld'), 'name')
+    if (title) slide.title = title
     const notes = await notesOf(importer, part)
     if (notes) slide.notes = notes
     slides.push(slide)

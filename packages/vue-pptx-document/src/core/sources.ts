@@ -1,5 +1,5 @@
 import { at, createContext, inContext, warn, type DiagnosticOptions } from './diagnostics'
-import { isNode, nodeLoader, type ImageLoader } from './load-image'
+import { isNode, nodeLoader, type FetchLimits, type ImageLoader } from './load-image'
 import type { Background, DeckModel, MasterModel, SlideModel, SlideObject } from './model'
 
 export interface SourceOptions {
@@ -10,6 +10,11 @@ export interface SourceOptions {
    * paths, and the browser leaves them to PptxGenJS.
    */
   loadImage?: ImageLoader
+  /**
+   * How Node's default loader fetches http(s) images: `timeout` in milliseconds (10 s by
+   * default), `maxBytes` (10 MB by default) and request `headers`. Ignored when `loadImage` is given.
+   */
+  imageFetch?: Partial<FetchLimits>
   /**
    * Lets Node read images and media from the file system. On by default; turn it off when the
    * deck is built from input you don't trust.
@@ -39,14 +44,16 @@ const imageSources = (model: DeckModel): Set<string> => {
   return sources
 }
 
-const loadAll = async (sources: Set<string>, load: ImageLoader): Promise<Loaded> => {
+const loadAll = async (sources: Set<string>, load: ImageLoader, signal?: AbortSignal): Promise<Loaded> => {
   const entries = await Promise.all(
     [...sources].map(async (src): Promise<[string, string | Error]> => {
       try {
-        const uri = await load(src)
+        const uri = await load(src, { signal })
         if (!IMAGE_DATA_URI.test(uri)) throw new Error('the loader did not return a base64 image data URI')
         return [src, uri]
       } catch (error) {
+        // An abort ends the whole render; it is not a missing image.
+        if (signal?.aborted) throw signal.reason
         return [src, error instanceof Error ? error : new Error(String(error))]
       }
     }),
@@ -115,13 +122,20 @@ const replaceSources = (model: DeckModel, loaded: Loaded, blockFiles: boolean): 
  */
 export const loadSources = async (
   model: DeckModel,
-  { loadImage, allowFiles = true, ...diagnostics }: SourceOptions & DiagnosticOptions,
+  {
+    loadImage,
+    allowFiles = true,
+    imageFetch,
+    signal,
+    ...diagnostics
+  }: SourceOptions & { signal?: AbortSignal } & DiagnosticOptions,
 ): Promise<DeckModel> => {
+  signal?.throwIfAborted()
   const node = isNode()
-  const load = loadImage ?? (node ? nodeLoader(allowFiles) : undefined)
+  const load = loadImage ?? (node ? nodeLoader(allowFiles, imageFetch) : undefined)
   const blockFiles = node && !allowFiles
   const sources = load ? imageSources(model) : new Set<string>()
   if (sources.size === 0 && !blockFiles) return model
-  const loaded = load ? await loadAll(sources, load) : new Map<string, string | Error>()
+  const loaded = load ? await loadAll(sources, load, signal) : new Map<string, string | Error>()
   return inContext(createContext(diagnostics), () => replaceSources(model, loaded, blockFiles))
 }

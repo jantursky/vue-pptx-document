@@ -91,6 +91,11 @@ export interface TextProps extends PositionProps, ParagraphProps {
 }
 
 export interface ShapeProps extends PositionProps {
+  /**
+   * Describes the shape to assistive technology, as `role="img"` with this label. Shapes without it
+   * are hidden. Preview only: the .pptx file doesn't get the description.
+   */
+  altText?: string
   /** A PptxGenJS shape name: `rect`, `roundRect`, `ellipse`, `line`, `triangle`, `rightArrow`, ... */
   type?: PptxGenJS.SHAPE_NAME | (string & {})
   fill?: FillProp
@@ -180,6 +185,8 @@ export interface ChartProps
 }
 
 export interface MediaProps extends PositionProps {
+  /** Labels the player for assistive technology. Default: "Video" or "Audio". Preview only. */
+  altText?: string
   type?: PptxGenJS.MediaType
   /** A URL or data URI; for `online`, the video link (YouTube embed URL). */
   src?: string

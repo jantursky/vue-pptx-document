@@ -21,14 +21,21 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - uses: ./.github/actions/release-gate
+        with:
+          tag: ${{ env.TAG }}
       - name: Tag matches the package version
         run: |
           version=$(node -p "require('./packages/vue-pptx-document/package.json').version")
           test "${TAG#v}" = "$version" || { echo "Tag $TAG does not match version $version" >&2; exit 1; }
+      - name: The changelog is ready for this version
+        run: node scripts/changelog-check.js --release "${TAG#v}"
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,10 +64,17 @@ jobs:
       contents: read
       # npm trusted publishing and provenance use the workflow's OIDC token.
       id-token: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - uses: ./.github/actions/release-gate
+        with:
+          tag: ${{ env.TAG }}
+      - name: The changelog is ready for this version
+        run: node scripts/changelog-check.js --release "${TAG#v}"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -82,6 +96,11 @@ jobs:
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+          # A prerelease such as 2.0.0-rc.1 goes to the next dist-tag, so `npm install` still gets the last stable version.
+          case "$version" in
+            *-*) echo "npm_tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "npm_tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
       - if: steps.check.outputs.publish == 'true'
         run: bun install --frozen-lockfile
       - if: steps.check.outputs.publish == 'true'
@@ -100,4 +119,4 @@ jobs:
         if: steps.check.outputs.publish == 'true'
         working-directory: packages/vue-pptx-document
         # The checks above already ran; prepublishOnly would repeat them.
-        run: npm publish --provenance --access public --ignore-scripts
+        run: npm publish --provenance --access public --ignore-scripts --tag "${{ steps.check.outputs.npm_tag }}"

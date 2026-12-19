@@ -60,6 +60,7 @@ describe('unknown props', () => {
 
   it('has a known-props list generated from the current types', async () => {
     const current = readFileSync(join(import.meta.dirname, '../../src/core/known-props.ts'), 'utf8')
-    expect(current).toBe(await generate())
+    // Windows checkouts may turn the line endings into CRLF; the generator writes LF.
+    expect(current.replace(/\r\n/g, '\n')).toBe(await generate())
   }, 20_000)
 })

@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { vi } from 'vitest'
 import { defineComponent, h, type VNodeChild } from 'vue'
 
 import { Presentation, Slide } from '../src'
@@ -16,3 +17,12 @@ export const unzip = async (bytes: Uint8Array): Promise<Record<string, string>> 
   }
   return out
 }
+
+/** Waits until the chart code has drawn every chart in the wrapper: charts are empty boxes until it loads. */
+export const chartsDrawn = (wrapper: { find: (selector: string) => { exists: () => boolean } }) =>
+  vi.waitFor(
+    () => {
+      if (wrapper.find('[data-pptx-chart-pending]').exists()) throw new Error('charts still loading')
+    },
+    { timeout: 5000 },
+  )

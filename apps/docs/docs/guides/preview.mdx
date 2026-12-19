@@ -13,15 +13,16 @@ Browsers can't display `.pptx` files, so the library draws the slides itself. Th
 <Preview :document="ReportDeck" :document-props="{ rows, quarter }" notes />
 ```
 
-| prop             | default                  |                                                    |
-| ---------------- | ------------------------ | -------------------------------------------------- |
-| `document`       | required                 | The presentation component. Read once, on mount.   |
-| `document-props` | `undefined`              | Its props. A change redraws the slides.            |
-| `slide`          | `undefined`              | Show only this slide, zero-based.                  |
-| `notes`          | `false`                  | Show each slide's speaker notes under it.          |
-| `debounce`       | `50`                     | Milliseconds between the last change and a redraw. |
-| `lazy`           | `true`                   | Draw only slides near the viewport, see below.     |
-| `label`          | `'Presentation preview'` | Accessible name of the wrapping `<section>`.       |
+| prop             | default                  |                                                                                 |
+| ---------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `document`       | required                 | The presentation component. Read once, on mount.                                |
+| `document-props` | `undefined`              | Its props. A change redraws the slides.                                         |
+| `slide`          | `undefined`              | Show only this slide, zero-based.                                               |
+| `notes`          | `false`                  | Show each slide's speaker notes under it.                                       |
+| `debounce`       | `50`                     | Milliseconds between the last change and a redraw.                              |
+| `lazy`           | `true`                   | Draw only slides near the viewport, see below.                                  |
+| `label`          | `'Presentation preview'` | Accessible name of the wrapping `<section>`.                                    |
+| `navigable`      | `false`                  | Make each slide focusable and move between slides with the keyboard, see below. |
 
 | slot      | props                     |                                                                                |
 | --------- | ------------------------- | ------------------------------------------------------------------------------ |
@@ -49,6 +50,16 @@ The markup has no styles of its own beyond the slide boxes. Style it through its
 [data-pptx-slide] {
   border: 1px solid #e5e5e5;
 }
+```
+
+### Status and keyboard
+
+The preview has a visually hidden status line, `p[data-pptx-preview-status]` with `role="status"`. It reads "N slides ready" once the model is ready, so screen reader users learn the deck loaded without reading the whole preview.
+
+With `navigable`, each slide is a tab stop and the arrow keys, Page Up and Page Down, and Home and End move between slides. Focusing a slide draws it when `lazy` is on, so a keyboard user never lands on an empty box. Without `navigable`, the slides are not focusable, which keeps tab order short for read-only previews.
+
+```vue
+<Preview :document="ReportDeck" label="Quarterly report" navigable />
 ```
 
 ### Large decks

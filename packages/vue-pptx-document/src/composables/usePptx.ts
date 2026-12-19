@@ -31,6 +31,8 @@ export interface UsePptxReturn {
   blob: Readonly<Ref<Blob | null>>
   url: Readonly<Ref<string | null>>
   loading: Readonly<Ref<boolean>>
+  /** How much of the current render is done, from 0 to 1. */
+  progress: Readonly<Ref<number>>
   error: Readonly<Ref<unknown>>
   /** The warnings of the latest finished render. */
   warnings: Readonly<Ref<readonly PptxWarning[]>>
@@ -51,12 +53,15 @@ export function usePptx<C extends Component>(
   const blob = shallowRef<Blob | null>(null)
   const url = ref<string | null>(null)
   const loading = ref(auto)
+  const progress = ref(0)
   const error = shallowRef<unknown>(null)
   const warnings = shallowRef<readonly PptxWarning[]>([])
   let instance: PptxInstance | undefined
   let stop: (() => void) | undefined
   let disposed = false
   let run = 0
+  // The render in flight. A newer render or unmounting cancels it.
+  let controller: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   const retiring = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -91,10 +96,23 @@ export function usePptx<C extends Component>(
     if (!instance) return null
     clearTimeout(timer)
     const current = ++run
+    controller?.abort()
+    const attempt = new AbortController()
+    controller = attempt
     loading.value = true
+    progress.value = 0
     const collected = collect(write)
+    const signals = [write.signal, attempt.signal].filter((item): item is AbortSignal => item !== undefined)
     try {
-      const result = await instance.toBlob({ ...write, ...collected.options })
+      const result = await instance.toBlob({
+        ...write,
+        ...collected.options,
+        signal: AbortSignal.any(signals),
+        onProgress: (step) => {
+          write.onProgress?.(step)
+          if (current === run) progress.value = step.total === 0 ? 1 : step.done / step.total
+        },
+      })
       if (current !== run) return result
       blob.value = result
       setUrl(URL.createObjectURL(result))
@@ -106,6 +124,7 @@ export function usePptx<C extends Component>(
     } finally {
       if (current === run) {
         loading.value = false
+        controller = undefined
         warnings.value = collected.warnings
       }
     }
@@ -122,6 +141,7 @@ export function usePptx<C extends Component>(
   onScopeDispose(() => {
     disposed = true
     run++
+    controller?.abort()
     clearTimeout(timer)
     stop?.()
     instance?.unmount()
@@ -138,6 +158,7 @@ export function usePptx<C extends Component>(
     blob: shallowReadonly(blob),
     url: shallowReadonly(url),
     loading: shallowReadonly(loading),
+    progress: shallowReadonly(progress),
     error: shallowReadonly(error),
     warnings: shallowReadonly(warnings),
     update,

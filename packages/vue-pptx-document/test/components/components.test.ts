@@ -15,7 +15,7 @@ import {
   Text,
   renderToModel,
 } from '../../src'
-import { singleSlide } from '../fixtures'
+import { chartsDrawn, singleSlide } from '../fixtures'
 
 const Deck = singleSlide(() => [
   h(Text, { x: 1, y: 1, w: 4, h: 1, fontSize: 24, color: '#f35815' }, () => 'Hello'),
@@ -40,6 +40,7 @@ describe('SlidePreview', () => {
     const model = await renderToModel(Deck)
     const wrapper = mount(SlidePreview, { props: { model, index: 0 } })
     wrappers.push(wrapper)
+    await chartsDrawn(wrapper)
     const slide = wrapper.find('[data-pptx-slide]')
     expect(slide.attributes('role')).toBe('group')
     expect(slide.attributes('aria-roledescription')).toBe('slide')
@@ -153,5 +154,49 @@ describe('PptxDownloadButton', () => {
     expect(wrapper.find('[role="alert"]').text()).toContain('<Presentation>')
     expect(button.attributes('aria-busy')).toBeUndefined()
     expect(wrapper.find('[role="status"]').text()).toBe('')
+  })
+
+  describe('visible download failure', () => {
+    // A root that is not a <Presentation> fails when it is written.
+    const Broken = defineComponent(() => () => h(Slide))
+
+    it('shows the message on screen with showError, inside the alert', async () => {
+      const wrapper = mount(PptxDownloadButton, { props: { document: Broken, showError: true } })
+      wrappers.push(wrapper)
+      await wrapper.find('button').trigger('click')
+      await until(() => wrapper.find('[role="alert"]').exists())
+      const alert = wrapper.find('[role="alert"]')
+      expect(alert.text()).toContain('<Presentation>')
+      expect(alert.attributes('style') ?? '').not.toContain('width: 1px')
+    })
+
+    it('replaces the message with the error slot and passes it the error', async () => {
+      const seen: { error?: unknown; message?: string } = {}
+      const wrapper = mount(PptxDownloadButton, {
+        props: { document: Broken },
+        slots: {
+          error: (props: { error: unknown; message: string }) => {
+            seen.error = props.error
+            seen.message = props.message
+            return `Could not save: ${props.message}`
+          },
+        },
+      })
+      wrappers.push(wrapper)
+      await wrapper.find('button').trigger('click')
+      await until(() => wrapper.find('[role="alert"]').exists())
+      expect(wrapper.find('[role="alert"]').text()).toBe(`Could not save: ${seen.message}`)
+      expect(seen.error).toBeInstanceOf(Error)
+      expect(seen.message).toContain('<Presentation>')
+      expect(wrapper.find('[role="alert"]').attributes('style') ?? '').not.toContain('width: 1px')
+    })
+
+    it('keeps the message hidden by default', async () => {
+      const wrapper = mount(PptxDownloadButton, { props: { document: Broken } })
+      wrappers.push(wrapper)
+      await wrapper.find('button').trigger('click')
+      await until(() => wrapper.find('[role="alert"]').exists())
+      expect(wrapper.find('[role="alert"]').attributes('style')).toContain('width: 1px')
+    })
   })
 })

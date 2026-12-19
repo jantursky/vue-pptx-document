@@ -137,6 +137,10 @@ A part with `secondaryValAxis: true` plots against a second value axis; `val-axe
 
 A chart without a size defaults to at most 4 × 3 inches. Give it `:style="{ flexGrow: 1 }"` or `{ flex: 2 }` to fill the space a flex container leaves.
 
+## Loading in the preview
+
+The code that draws charts in `<Preview>` loads when a slide with a chart is first shown. A deck without charts never downloads it. Until it arrives, each chart shows as an empty box of its size, so the slide layout doesn't move when the chart appears. Writing a `.pptx` is unaffected.
+
 ## Limits
 
 - A combo chart can't be part of a `<Master>`; masters take single-type charts only.

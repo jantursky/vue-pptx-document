@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, shallowRef, type Component } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, useSlots, type Component } from 'vue'
 
 import { downloadPptx } from '../core/pptx'
+import { VISUALLY_HIDDEN as HIDDEN } from './visually-hidden'
 
 // The attributes belong to the button, not to the wrapper around it and its announcements.
 defineOptions({ inheritAttrs: false })
@@ -16,12 +17,15 @@ const props = withDefaults(
     preparingText?: string
     /** Announced when the file is saved. */
     doneText?: string
+    /** Show the failure message on screen, next to the button. Hidden by default. */
+    showError?: boolean
   }>(),
   {
     documentProps: undefined,
     fileName: 'presentation.pptx',
     preparingText: 'Preparing presentation…',
     doneText: 'Presentation downloaded',
+    showError: false,
   },
 )
 
@@ -32,38 +36,41 @@ const emit = defineEmits<{
 
 defineSlots<{
   default?: (props: { loading: boolean; error: unknown }) => unknown
+  /** Replaces the failure message. Receives the thrown error and its message. */
+  error?: (props: { error: unknown; message: string }) => unknown
 }>()
+const slots = useSlots()
+// The message is visible when asked for, or when the app supplies its own error slot.
+const errorVisible = computed(() => props.showError || slots.error !== undefined)
+
+const errorMessage = (value: unknown): string => (value instanceof Error ? value.message : String(value))
 
 const loading = ref(false)
 const error = shallowRef<unknown>(null)
 const status = ref('')
 
-const HIDDEN = {
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  margin: '-1px',
-  padding: 0,
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
-} as const
-
 // The file is built on click, not on every change, so editing a large deck stays fast.
+// Leaving the page cancels a build that is still running.
+let controller: AbortController | undefined
+onScopeDispose(() => controller?.abort())
+
 const download = async (): Promise<void> => {
   if (loading.value) return
   loading.value = true
   error.value = null
   status.value = props.preparingText
+  const attempt = new AbortController()
+  controller = attempt
   try {
-    emit('done', await downloadPptx(props.document, props.documentProps, props.fileName))
+    emit('done', await downloadPptx(props.document, props.documentProps, props.fileName, { signal: attempt.signal }))
     status.value = props.doneText
   } catch (caught) {
     status.value = ''
+    if (attempt.signal.aborted) return
     error.value = caught
     emit('error', caught)
   } finally {
+    if (controller === attempt) controller = undefined
     loading.value = false
   }
 }
@@ -81,7 +88,7 @@ const download = async (): Promise<void> => {
     <slot :loading="loading" :error="error">{{ loading ? 'Preparing…' : 'Download PPTX' }}</slot>
   </button>
   <span data-pptx-download-status role="status" aria-live="polite" :style="HIDDEN">{{ status }}</span>
-  <span v-if="error" data-pptx-download-error role="alert" :style="HIDDEN">{{
-    error instanceof Error ? error.message : String(error)
-  }}</span>
+  <span v-if="error" data-pptx-download-error role="alert" :style="errorVisible ? undefined : HIDDEN">
+    <slot name="error" :error="error" :message="errorMessage(error)">{{ errorMessage(error) }}</slot>
+  </span>
 </template>

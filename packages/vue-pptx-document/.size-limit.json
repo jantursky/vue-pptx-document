@@ -4,7 +4,7 @@
     "path": "dist/index.js",
     "ignore": ["vue", "pptxgenjs", "yoga-layout", "jszip", "fast-xml-parser"],
     "gzip": true,
-    "limit": "30 kB"
+    "limit": "31 kB"
   },
   {
     "name": "Preview components (engines excluded)",
@@ -12,7 +12,7 @@
     "import": "{ Preview, SlidePreview }",
     "ignore": ["vue", "pptxgenjs", "yoga-layout", "jszip", "fast-xml-parser"],
     "gzip": true,
-    "limit": "29 kB"
+    "limit": "30 kB"
   },
   {
     "name": "With PptxGenJS and Yoga, which load on first use",
@@ -34,6 +34,6 @@
     "path": "dist/testing.js",
     "ignore": ["vue", "jszip", "fast-xml-parser", "pptxgenjs", "yoga-layout"],
     "gzip": true,
-    "limit": "10 kB"
+    "limit": "10.5 kB"
   }
 ]

@@ -23,7 +23,7 @@ import {
 } from '../../src'
 import { parsePptx, pptxToVue } from '../../src/import'
 import { shapePath } from '../../src/preview/shapes'
-import { unzip } from '../fixtures'
+import { chartsDrawn, unzip } from '../fixtures'
 
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -359,6 +359,7 @@ describe('charts end to end', () => {
     const model = await renderToModel(Charts)
     for (const index of model.slides.keys()) {
       const wrapper = mount(SlidePreview, { props: { model, index } })
+      await chartsDrawn(wrapper)
       const svg = wrapper.find('svg')
       expect(svg.text()).toContain((model.slides[index]!.objects[0] as { type: string }).type)
       wrapper.unmount()
