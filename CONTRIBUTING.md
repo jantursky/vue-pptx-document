@@ -73,13 +73,13 @@ The round-trip test (`packages/vue-pptx-document/test/roundtrip.test.ts`) render
 
 | step                                          | time (ms) | ceiling (ms) |
 | --------------------------------------------- | --------- | ------------ |
-| resolve, absolute layout, cold cache          | 30        | 90           |
-| resolve, absolute layout, warm cache          | 20        | 60           |
-| layout, flex with Yoga, cold cache            | 50        | 150          |
-| layout, flex with Yoga, warm cache            | 21        | 65           |
-| preview, 100 slides as HTML (server-rendered) | 28        | 85           |
+| resolve, absolute layout, cold cache          | 30        | 200          |
+| resolve, absolute layout, warm cache          | 20        | 150          |
+| layout, flex with Yoga, cold cache            | 50        | 350          |
+| layout, flex with Yoga, warm cache            | 21        | 200          |
+| preview, 100 slides as HTML (server-rendered) | 28        | 170          |
 
-Run it before and after a change to `src/core/measure.ts`, `resolve.ts` or the preview components. The ceilings were set from a laptop, not from a runner: after the first bench job runs on GitHub, set them from its median of five runs.
+Run it before and after a change to `src/core/measure.ts`, `resolve.ts` or the preview components. The ceilings are about twice the first GitHub runner run, which was three to four times slower than the laptop. Re-measure them on the runner (five runs, median) and set them again.
 
 ## Releases
 

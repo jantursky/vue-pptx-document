@@ -14,7 +14,7 @@
   "scripts": {
     "dev": "bun run --filter example dev",
     "dev:docs": "bun run --filter docs dev",
-    "build": "bun run build:lib && bun run --filter example build",
+    "build": "bun run build:lib && bun run --filter nuxt-vue-pptx build && bun run --filter example build",
     "build:docs": "bun run build:lib && bun run --filter docs build",
     "build:lib": "bun run --filter vue-pptx-document build",
     "lint:package": "bun run --filter vue-pptx-document lint:package && bun run --filter nuxt-vue-pptx lint:package",

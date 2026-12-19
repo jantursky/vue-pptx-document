@@ -15,14 +15,14 @@ const { Chart, Presentation, Slide, SlidePreview, Table, Text, View, renderToMod
 const CI = process.argv.includes('--ci')
 const SLIDES = 100
 
-// Coarse ceilings in ms: about three times the median of five local runs on a development machine.
-// Re-measure on the GitHub runner (five runs, median) before relying on them, and update them there.
+// Coarse ceilings in ms, about twice the timings of the first GitHub runner run (one run, so
+// re-measure: five runs, median) and well above normal variation. A several-times slowdown fails.
 const CEILINGS = {
-  'resolve, absolute layout (cold)': 90,
-  'resolve, absolute layout (warm cache)': 60,
-  'layout, flex with Yoga (cold)': 150,
-  'layout, flex with Yoga (warm cache)': 65,
-  'preview, 100 slides as HTML (server-rendered)': 85,
+  'resolve, absolute layout (cold)': 200,
+  'resolve, absolute layout (warm cache)': 150,
+  'layout, flex with Yoga (cold)': 350,
+  'layout, flex with Yoga (warm cache)': 200,
+  'preview, 100 slides as HTML (server-rendered)': 170,
 }
 const phases = []
 const rows = Array.from({ length: 6 }, (_, row) => [
