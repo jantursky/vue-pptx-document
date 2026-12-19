@@ -22,9 +22,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme })
 
-    test('the overview has no accessibility violations', async ({ page }) => {
+    test('the overview has no accessibility violations', async ({ page, browserName }) => {
       // Firefox crashes its page ("Page crashed") on this one in CI; the other examples still run there.
-      test.skip(({ browserName }) => browserName === 'firefox', 'Firefox page crash in CI, see the comment')
+      test.skip(browserName === 'firefox', 'Firefox page crash in CI, see the comment')
       await page.goto('/')
       // The preview draws a slide once it is near the viewport.
       await page.locator('#example-report').scrollIntoViewIfNeeded()
