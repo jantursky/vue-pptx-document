@@ -1,0 +1,40 @@
+{
+  "name": "nuxt-vue-pptx",
+  "version": "1.0.0",
+  "description": "Nuxt module for vue-pptx-document: registers the preview and download components, client-only.",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/module.d.mts",
+      "import": "./dist/module.mjs"
+    }
+  },
+  "main": "./dist/module.mjs",
+  "types": "./dist/module.d.mts",
+  "scripts": {
+    "build": "nuxt-module-build build",
+    "test": "bun run build && vitest run",
+    "lint:package": "publint --strict"
+  },
+  "peerDependencies": {
+    "nuxt": "^4.0.0",
+    "vue-pptx-document": "workspace:*"
+  },
+  "dependencies": {
+    "@nuxt/kit": "^4.0.0",
+    "@nuxt/schema": "^4.0.0"
+  },
+  "devDependencies": {
+    "@nuxt/module-builder": "^1.0.0",
+    "nuxt": "^4.0.0",
+    "publint": "^0.3.25",
+    "vitest": "^5",
+    "vue-pptx-document": "workspace:*"
+  }
+}

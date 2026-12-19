@@ -34,6 +34,8 @@ jobs:
         run: bun run typecheck
       - name: Test with coverage
         run: bun run test:coverage
+      - name: Test the repository scripts
+        run: node --test scripts/changelog-check.test.js
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() }}
         uses: codecov/codecov-action@v7
@@ -45,6 +47,8 @@ jobs:
         run: bun run build
       - name: Check the package (publint, type resolution)
         run: bun run lint:package
+      - name: Public API matches the committed report
+        run: bun run --filter vue-pptx-document api:check
       # The runtime and pack jobs test this build instead of building it again.
       - name: Keep the built library for the runtime jobs
         uses: actions/upload-artifact@v7
@@ -54,10 +58,12 @@ jobs:
           retention-days: 1
       - name: Install the packed tarball and render from it
         run: bun run test:pack
+      - name: Install the Playwright browsers
+        run: bunx playwright install --with-deps chromium firefox webkit
+      - name: Browser tests of the library (Chromium, Firefox, WebKit)
+        run: bun run --filter vue-pptx-document test:browser
       - name: End-to-end tests of the demo app
-        run: |
-          bunx playwright install --with-deps chromium firefox webkit
-          bun run --filter example test:e2e
+        run: bun run --filter example test:e2e
       - name: Upload Playwright traces
         if: failure()
         uses: actions/upload-artifact@v7
@@ -67,6 +73,21 @@ jobs:
           retention-days: 7
       - name: Build docs
         run: bun run build:docs
+
+  # A pull request that changes the library's source needs a changelog entry or the skip-changelog label.
+  changelog:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Changelog entry for source changes
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/changelog-check.js --pull-request "${{ github.event.pull_request.base.sha }}"
 
   # The library declares vue ^3.5.0 and node >=20.19, so it's tested against the oldest Vue in
   # that range and the newest one on npm, and on the oldest, the current and the newest Node.
@@ -140,6 +161,71 @@ jobs:
           path: packages/vue-pptx-document/dist/
       - name: Install the packed tarball, render and run the CLI
         run: bun run test:pack
+
+  # Timings of resolving, laying out and previewing a 100-slide deck, against coarse ceilings.
+  bench:
+    name: Bench (coarse ceilings)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter vue-pptx-document build
+      - name: Time a 100-slide deck
+        run: node packages/vue-pptx-document/scripts/bench.js --ci
+
+  # The unit tests on Windows and macOS. Ubuntu runs them in the check job, with coverage.
+  unit:
+    name: Unit tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - name: Unit tests
+        run: bun run test
+
+  # The packed library installed and run with Bun, which installs packages differently from npm.
+  bun-smoke:
+    name: Bun smoke test
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - name: Download the built library
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: packages/vue-pptx-document/dist/
+      - name: Install the packed tarball with Bun and render from it
+        run: bun run --filter vue-pptx-document test:bun
 
   # New dependencies are checked for known vulnerabilities and licenses before they merge.
   dependency-review:

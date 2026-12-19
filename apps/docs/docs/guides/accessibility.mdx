@@ -25,6 +25,16 @@ Charts take `alt-text` too. Write the takeaway, not the type: "Revenue grew ever
 <Chart type="bar" :data="series" alt-text="Revenue grew every quarter, from 4 to 9 million" />
 ```
 
+## Shapes and media
+
+`<Shape>` and `<Media>` take `alt-text` too. A shape with `alt-text` is an image with that label in the preview. A shape without it is hidden from assistive technology, because a decorative shape means nothing to a screen reader. `<Media>` players are labeled "Video" or "Audio", or with your `alt-text`.
+
+These descriptions are for the preview only. The `.pptx` file doesn't get them: PowerPoint uses its own alt text for pictures, and shapes and media have no alt text there in this library.
+
+```vue
+<Shape type="ellipse" :x="1" :y="1" :w="1" :h="1" fill="#2E7D32" alt-text="Green status dot" />
+```
+
 ## Table headers
 
 `header-rows` marks the top rows as headers. The file flags the header row for PowerPoint's checker and screen readers, and the preview renders those rows as `<th scope="col">` inside `<thead>`:
@@ -46,9 +56,17 @@ Charts take `alt-text` too. Write the takeaway, not the type: "Revenue grew ever
 </Presentation>
 ```
 
+In the preview, each slide carries the deck's `lang`, and `rtl` on `<Presentation>` sets `dir="rtl"` on it, so the browser hyphenates, spells and lays out the text by the deck's language and direction. Without them, the slide has neither attribute.
+
+A picture that is a link gets its name from the link when it has no `alt-text`: its `tooltip`, else the address. Give it an `alt-text` when the picture says more than the address does.
+
+```vue
+<Image src="/logo.png" href="https://acme.example" alt-text="Acme home" :x="0.5" :y="0.4" :w="1.2" :h="0.6" />
+```
+
 ## Slide titles
 
-PowerPoint's outline view and screen readers announce a slide by its title placeholder. PptxGenJS can only fill a title placeholder through a master, so for decks that matter put a title placeholder on a `<Master>` and use it on each slide (see [Masters](/guides/masters)). The `title` prop of `<Slide>` doesn't change the file; it names the slide in the preview, where each slide reads "Slide 4: Revenue" and its caption "Slide 4 of 12".
+PowerPoint's outline view and screen readers announce a slide by its title placeholder. PptxGenJS can only fill a title placeholder through a master, so for decks that matter put a title placeholder on a `<Master>` and use it on each slide (see [Masters](/guides/masters)). The `title` prop of `<Slide>` is saved as the slide's name in the file (`p:cSld name`). The preview uses it too, where each slide reads "Slide 4: Revenue" and its caption "Slide 4 of 12". PowerPoint's outline doesn't show that name, so for the outline and for screen readers, still use a title placeholder on a master.
 
 ## Contrast
 
@@ -58,7 +76,13 @@ Text on a colored fill needs a contrast ratio of 4.5:1 (3:1 for text of 18 pt or
 
 Besides the labels above, charts in the preview have `role="img"` and a label with their title and type, plus a visually hidden table of their series and values (`table[data-pptx-chart-data]`) for screen readers.
 
-[`<PptxDownloadButton>`](/guides/download) announces "Preparing presentation…" and "Presentation downloaded" through a polite live region, and reports a failure in a `role="alert"` that is visually hidden, so screen readers hear it but sighted users see nothing. Listen to `@error` to show the failure yourself. Change the texts with `preparing-text` and `done-text`.
+[`<PptxDownloadButton>`](/guides/download) announces "Preparing presentation…" and "Presentation downloaded" through a polite live region, and reports a failure in a `role="alert"`. The failure is visually hidden unless you set `show-error`, which shows the message next to the button; an `error` slot replaces the message with your own. Listen to `@error` to react to it yourself. Change the texts with `preparing-text` and `done-text`.
+
+## Keyboard
+
+The preview is keyboard-operable when you set `navigable` on `<Preview>`: Tab moves to a slide, the arrow keys, Page Up, Page Down, Home and End move between slides, and focusing a slide draws it. The "N slides ready" status is announced once the deck loads. The [preview guide](/guides/preview) lists the props.
+
+[`<PptxDownloadButton>`](/guides/download) works with the keyboard by default, as a native button.
 
 ## Check the file
 

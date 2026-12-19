@@ -44,3 +44,25 @@ function toOutline(deck: PptxReadout): string
 ```
 
 Returns a stable multi-line outline: a `Slide n` line, then one line per object with its kind, frame rounded to 0.01 inch and text, and a `notes:` line when the slide has notes. It holds no ids, dates or image data.
+
+## findObjects
+
+```ts
+type FoundKind = 'chart' | 'image' | 'table' | 'hyperlink'
+function findObjects(deck: PptxReadout, kind: FoundKind): FoundObject[]
+```
+
+Returns the objects of one kind across the deck, in slide order, each with its `slide` number: a chart with its `title`, `type` and `series`; an image with `src` and `altText`; a table as `rows` of text; a hyperlink as `text` and `url`. An unknown kind returns an empty list.
+
+Hyperlinks come from the deck model, which the importer builds. A link the writer doesn't write as a resolvable relationship doesn't appear in a read-back file.
+
+## slideTitles, altTexts, notesBySlide and documentLanguage
+
+```ts
+function slideTitles(deck: PptxReadout): { slide: number; title: string }[]
+function altTexts(deck: PptxReadout): { slide: number; text: string }[]
+function notesBySlide(deck: PptxReadout): { slide: number; text: string }[]
+function documentLanguage(deck: PptxReadout): string | undefined
+```
+
+`slideTitles` lists each slide's title, the `title` prop it was written with, or an empty string. `altTexts` lists the alt text of each picture that has one. `notesBySlide` lists the speaker notes that aren't empty. `documentLanguage` returns the deck's language, or the first `lang` the slides write on a run; a deck with no language set reads back as `en-US`, PptxGenJS's default.

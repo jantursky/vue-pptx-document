@@ -33,9 +33,9 @@ export {
   type PptxInstance,
 } from './core/pptx'
 export { LAYOUTS, resolve, type LayoutName } from './core/resolve'
-export { toPptxGenJS, writeModel, type OutputType, type WriteOptions } from './core/write'
+export { toPptxGenJS, writeModel, type OutputType, type RenderProgress, type WriteOptions } from './core/write'
 export type { SourceOptions } from './core/sources'
-export type { ImageLoader } from './core/load-image'
+export type { ImageLoader, LoadOptions } from './core/load-image'
 export { toInches, type Length } from './core/units'
 export { toHex } from './core/colors'
 export type { DiagnosticOptions, PptxWarning, WarningCode } from './core/diagnostics'

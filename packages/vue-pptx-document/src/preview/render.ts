@@ -4,7 +4,6 @@ import { cssColor, opacity } from '../core/colors'
 import { BULLET_INDENT, DEFAULT_FONT_SIZE, paragraphs, textInsets } from '../core/measure'
 import type { DeckModel, Frame, MasterModel, SlideModel, SlideObject, TableCellModel, TextRun } from '../core/model'
 import { PT_PER_IN } from '../core/units'
-import { renderChart, renderChartTable } from './chart'
 import { OPEN_SHAPES, shapePath } from './shapes'
 
 type Options = Record<string, unknown>
@@ -162,10 +161,20 @@ const renderShapeSvg = (name: string, frame: Frame, options: Options, scale: Sca
   return svg([h('path', { d, fill: open ? 'none' : fill, 'fill-rule': 'evenodd', ...strokeProps })])
 }
 
+/**
+ * The chart drawing code. It is loaded on demand, so a preview of a deck without charts never loads it.
+ * Without it, a chart is drawn as an empty box of the chart's size.
+ */
+export interface ChartRenderers {
+  renderChart: (object: Extract<SlideObject, { kind: 'chart' }>, fontFace?: string) => VNode
+  renderChartTable: (object: Extract<SlideObject, { kind: 'chart' }>) => VNode
+}
+
 interface TextContext {
   scale: Scale
   slideColor?: string | undefined
   fontFace?: string | undefined
+  charts?: ChartRenderers | undefined
 }
 
 const runStyle = (options: Options, box: Options, context: TextContext): CSSProperties => {
@@ -417,11 +426,20 @@ const renderImage = (object: Extract<SlideObject, { kind: 'image' }>, scale: Sca
   const sizing = options.sizing as { type?: string } | undefined
   const fit =
     sizing?.type === 'contain' ? 'contain' : sizing?.type === 'cover' || sizing?.type === 'crop' ? 'cover' : 'fill'
+  const link = options.hyperlink as { url?: string; tooltip?: string } | undefined
+  const href = safeUrl(link?.url)
+  const altText = options.altText as string | undefined
+  // A linked image is the link's only content, so it takes its name from the link when it has no alt text:
+  // the tooltip, else the address. It stays exposed. An unlinked image with no alt text is decorative.
+  const alt = href
+    ? ([altText, link?.tooltip, href].find((name) => name !== undefined && name !== '') ?? '')
+    : options.decorative === true
+      ? ''
+      : (altText ?? '')
   const image = h('img', {
     src: object.src,
-    alt: options.decorative === true ? '' : ((options.altText as string | undefined) ?? ''),
-    // A linked image stays exposed, as the link's only content.
-    'aria-hidden': (options.decorative === true || !options.altText) && !options.hyperlink ? 'true' : undefined,
+    alt,
+    'aria-hidden': !href && (options.decorative === true || !altText) ? 'true' : undefined,
     draggable: false,
     style: {
       width: '100%',
@@ -432,11 +450,8 @@ const renderImage = (object: Extract<SlideObject, { kind: 'image' }>, scale: Sca
       opacity: opacity(options.transparency),
     },
   })
-  const link = options.hyperlink as { url?: string } | undefined
   return h('div', { 'data-pptx-object': 'image', style: position(object.frame, scale, options) }, [
-    safeUrl(link?.url)
-      ? h('a', { href: safeUrl(link?.url), target: '_blank', rel: 'noopener noreferrer' }, [image])
-      : image,
+    href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, [image]) : image,
   ])
 }
 
@@ -539,11 +554,14 @@ const renderMedia = (object: Extract<SlideObject, { kind: 'media' }>, scale: Sca
   }
   const src = options.data ? `data:${options.data}` : options.path
   const box = { ...position(object.frame, scale), backgroundColor: '#000000' }
+  const label = (options as { altText?: string }).altText ?? (options.type === 'audio' ? 'Audio' : 'Video')
   if (options.type === 'online' || !src) {
     return h(
       'div',
       {
         'data-pptx-object': 'media',
+        role: 'img',
+        'aria-label': label,
         style: { ...box, display: 'grid', placeItems: 'center', color: '#FFFFFF', fontSize: scale.pt(12) },
       },
       [
@@ -572,11 +590,15 @@ const renderMedia = (object: Extract<SlideObject, { kind: 'media' }>, scale: Sca
       src,
       controls: true,
       preload: 'none',
+      'aria-label': label,
       poster,
       style: { width: '100%', height: '100%', display: 'block' },
     }),
   ])
 }
+
+const shapeAltText = (object: Extract<SlideObject, { kind: 'shape' }>): string | undefined =>
+  (object.options as { altText?: string }).altText
 
 const renderObject = (object: SlideObject, context: TextContext, key: number): VNode | null => {
   const { scale } = context
@@ -590,6 +612,10 @@ const renderObject = (object: SlideObject, context: TextContext, key: number): V
           key,
           'data-pptx-object': 'shape',
           'data-shape': object.shape,
+          // A described shape is an image with its label; an undescribed one is hidden on purpose.
+          ...(shapeAltText(object) === undefined
+            ? { 'aria-hidden': 'true' }
+            : { role: 'img', 'aria-label': shapeAltText(object) }),
           style: position(object.frame, scale, object.options as Options),
         },
         [renderShapeSvg(object.shape, object.frame, object.options as Options, scale)],
@@ -598,11 +624,19 @@ const renderObject = (object: SlideObject, context: TextContext, key: number): V
       return h(renderImage(object, scale), { key })
     case 'table':
       return h(renderTable(object, context), { key })
-    case 'chart':
-      return h('div', { key, 'data-pptx-object': 'chart', style: position(object.frame, scale) }, [
-        renderChart(object, context.fontFace),
-        renderChartTable(object),
-      ])
+    case 'chart': {
+      const charts = context.charts
+      return h(
+        'div',
+        {
+          key,
+          'data-pptx-object': 'chart',
+          'data-pptx-chart-pending': charts ? undefined : '',
+          style: position(object.frame, scale),
+        },
+        charts ? [charts.renderChart(object, context.fontFace), charts.renderChartTable(object)] : [],
+      )
+    }
     case 'media':
       return h(renderMedia(object, scale), { key })
     case 'placeholder':
@@ -647,15 +681,17 @@ const backgroundStyle = (slide: SlideModel, master: MasterModel | undefined): CS
 export interface RenderSlideOptions {
   /** Shown in place of the slide number field. */
   number: number
+  /** Draws charts. Omit it until the chart code has loaded; charts are empty boxes until then. */
+  charts?: ChartRenderers
 }
 
 /** The slide as positioned HTML and SVG. Lengths are container query units of the slide's width. */
-export const renderSlide = (model: DeckModel, index: number, { number }: RenderSlideOptions): VNode[] => {
+export const renderSlide = (model: DeckModel, index: number, { number, charts }: RenderSlideOptions): VNode[] => {
   const slide = model.slides[index]
   if (!slide) return []
   const master = model.masters.find((item) => item.name === slide.master)
   const scale = createScale(model.layout.width, model.layout.height)
-  const context: TextContext = { scale, slideColor: slide.color, fontFace: model.theme?.bodyFontFace }
+  const context: TextContext = { scale, slideColor: slide.color, fontFace: model.theme?.bodyFontFace, charts }
   const nodes: VNode[] = [
     h('div', {
       key: 'background',

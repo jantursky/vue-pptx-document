@@ -8,3 +8,6 @@ apps/docs/docs/_generated/
 .blume-verify/
 test-results/
 playwright-report/
+.nuxt/
+.output/
+packages/vue-pptx-document/etc/

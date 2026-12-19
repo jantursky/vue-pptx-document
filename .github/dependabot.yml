@@ -1,5 +1,7 @@
 version: 2
 updates:
+  # This entry covers the workspaces too (packages/* and apps/*). A bump that the existing range
+  # already allows only changes bun.lock, so an apps/* manifest shows up in a PR only when its range changes.
   - package-ecosystem: bun
     directory: /
     # Keeps peer ranges (vue ^3.5.0) from being raised to each new release.

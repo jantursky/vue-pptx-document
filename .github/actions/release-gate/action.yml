@@ -1,0 +1,31 @@
+name: Release gate
+description: "Fails unless the tag's commit is on main and its CI run passed. Needs a full checkout (fetch-depth: 0) and actions: read."
+
+inputs:
+  tag:
+    description: The tag to release, such as 1.0.0 or v1.0.0.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: The commit is on main and its CI run passed
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        sha=$(git rev-parse "$TAG^{commit}")
+        if ! git merge-base --is-ancestor "$sha" origin/main; then
+          echo "Commit $sha for $TAG is not on main. Release only tags on main." >&2
+          exit 1
+        fi
+        ok=$(gh run list --workflow ci.yml --commit "$sha" --status success --limit 1 --json databaseId --jq 'length')
+        if [ "$ok" != 1 ]; then
+          echo "No successful CI run for $sha ($TAG). Latest runs:" >&2
+          gh run list --workflow ci.yml --commit "$sha" --limit 5 --json status,conclusion,url \
+            --jq '.[] | "  \(.status) \(.conclusion // "-") \(.url)"' >&2 || true
+          echo "Wait for CI to pass on that commit, then re-run this workflow with workflow_dispatch." >&2
+          exit 1
+        fi
+        echo "$TAG: commit $sha is on main and CI passed"

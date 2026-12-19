@@ -1,12 +1,19 @@
 import type * as FsPromises from 'node:fs/promises'
 
+export interface LoadOptions {
+  /** Aborts the load. Loaders should stop work and reject with the signal's reason. */
+  signal?: AbortSignal
+}
+
 /** Turns an image source, such as a URL or a path, into a base64 `data:image/...` URI. */
-export type ImageLoader = (src: string) => Promise<string>
+export type ImageLoader = (src: string, options?: LoadOptions) => Promise<string>
 
 export interface FetchLimits {
   /** Milliseconds for the whole request, body included. */
   timeout: number
   maxBytes: number
+  /** Sent with each request, for images behind authentication or a CDN that wants a header. */
+  headers?: Record<string, string>
 }
 
 export const FETCH_LIMITS: FetchLimits = { timeout: 10_000, maxBytes: 10 * 1024 * 1024 }
@@ -66,8 +73,16 @@ const readCapped = async (response: Response, maxBytes: number): Promise<Uint8Ar
 }
 
 /** Fetches an image URL, following redirects, and accepts only a successful `image/*` response. */
-export const fetchImage = async (url: string, limits: FetchLimits = FETCH_LIMITS): Promise<string> => {
-  const response = await fetch(url, { signal: AbortSignal.timeout(limits.timeout) })
+export const fetchImage = async (
+  url: string,
+  limits: FetchLimits = FETCH_LIMITS,
+  { signal }: LoadOptions = {},
+): Promise<string> => {
+  const timeout = AbortSignal.timeout(limits.timeout)
+  const response = await fetch(url, {
+    headers: limits.headers,
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+  })
   if (!response.ok) throw new Error(`the server answered ${response.status}`)
   const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
   if (!type.startsWith('image/')) throw new Error(`it is not an image (${type || 'no content type'})`)
@@ -89,9 +104,9 @@ export const readImageFile = async (path: string): Promise<string> => {
 
 /** Node's loader when none is given: http(s) URLs are fetched, anything else is a file path. */
 export const nodeLoader =
-  (allowFiles: boolean): ImageLoader =>
-  (src) => {
-    if (/^https?:\/\//i.test(src)) return fetchImage(src)
+  (allowFiles: boolean, fetchLimits: Partial<FetchLimits> = {}): ImageLoader =>
+  (src, options) => {
+    if (/^https?:\/\//i.test(src)) return fetchImage(src, { ...FETCH_LIMITS, ...fetchLimits }, options)
     if (!allowFiles) return Promise.reject(new Error('reading files is turned off (allowFiles: false)'))
     return readImageFile(src)
   }
