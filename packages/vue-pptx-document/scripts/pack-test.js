@@ -48,22 +48,27 @@ export const readout: typeof findText = findText
 export const render: typeof renderToBuffer = renderToBuffer
 `,
   )
-  run(
-    process.execPath,
-    [
-      tsc,
-      '--noEmit',
-      '--strict',
-      '--moduleResolution',
-      'node',
-      '--module',
-      'commonjs',
-      '--target',
-      'es2020',
-      'types.ts',
-    ],
-    dir,
-  )
+  try {
+    run(
+      process.execPath,
+      [
+        tsc,
+        '--noEmit',
+        '--strict',
+        '--moduleResolution',
+        'node',
+        '--module',
+        'commonjs',
+        '--target',
+        'es2020',
+        'types.ts',
+      ],
+      dir,
+    )
+  } catch (error) {
+    // tsc reports its errors on stdout, which execFileSync leaves out of the message.
+    throw new Error(`The types don't resolve:\n${error.stdout}${error.stderr}`, { cause: error })
+  }
   console.log('types resolve under moduleResolution node')
 
   writeFileSync(
