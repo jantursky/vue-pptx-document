@@ -4,8 +4,6 @@ All notable changes to `vue-pptx-document` are listed here. The format follows [
 
 ## [Unreleased]
 
-## [1.12.0] - 2026-12-19
-
 ### Added
 
 - `imageFetch` in the write options sets the timeout (10 s by default), the size limit (10 MB) and the request `headers` for pictures that are loaded from a URL.
@@ -157,8 +155,7 @@ All notable changes to `vue-pptx-document` are listed here. The format follows [
 - `vue-pptx-document/import`: `pptxToVue()`, `parsePptx()` and `modelToVue()` read a .pptx (runs, bullets, shapes, groups, pictures, tables, charts, theme colors, backgrounds, layouts and masters, sections, notes, slide numbers) and write a Vue component that renders it.
 - A `vue-pptx-document import deck.pptx -o Deck.vue` command line.
 
-[Unreleased]: https://github.com/jantursky/vue-pptx-document/compare/1.12.0...HEAD
-[1.12.0]: https://github.com/jantursky/vue-pptx-document/compare/1.5.0...1.12.0
+[Unreleased]: https://github.com/jantursky/vue-pptx-document/compare/1.5.0...HEAD
 [1.5.0]: https://github.com/jantursky/vue-pptx-document/compare/1.4.0...1.5.0
 [1.4.0]: https://github.com/jantursky/vue-pptx-document/compare/1.3.0...1.4.0
 [1.3.0]: https://github.com/jantursky/vue-pptx-document/compare/1.2.0...1.3.0
