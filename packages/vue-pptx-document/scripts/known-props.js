@@ -30,7 +30,8 @@ const SOURCES = {
 }
 
 export const generate = async () => {
-  const probe = join(root, 'src/core/__known-props-probe.ts')
+  // TypeScript compares paths with forward slashes, also on Windows, so the probe path uses them too.
+  const probe = join(root, 'src/core/__known-props-probe.ts').replaceAll('\\', '/')
   // One alias per source type; its declared properties (not index signatures) are the keys.
   const aliases = Object.entries(SOURCES).flatMap(([type, sources]) =>
     sources.map((source, index) => `export type ${type}__${index} = ${source}`),
