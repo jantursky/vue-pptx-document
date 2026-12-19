@@ -88,7 +88,7 @@ bun run format         # format everything with Prettier
 bun run lint:fix       # fix what ESLint can fix
 ```
 
-`bun run build` ends with [size-limit](https://github.com/ai/size-limit) and fails if the library's own code grows past 28 kB minified and gzipped (about 27 kB today), if the library with PptxGenJS and Yoga passes 200 kB (about 191 kB), or if the importer passes 70 kB (about 62 kB). The budgets are in `packages/vue-pptx-document/.size-limit.json`, and `.github/workflows/size.yml` comments the change on every pull request. Coverage goes to [Codecov](https://codecov.io/gh/jantursky/vue-pptx-document) from CI. Coverage has minimum thresholds, so `bun run check` fails if they drop.
+`bun run build` ends with [size-limit](https://github.com/ai/size-limit) and fails if the library's own code grows past 31 kB minified and gzipped (about 30.9 kB today), if the preview components pass 30 kB (about 29.6 kB today), if the library with PptxGenJS and Yoga passes 200 kB (about 194 kB), or if the importer passes 70 kB (about 63 kB). The budgets are in `packages/vue-pptx-document/.size-limit.json`, and `.github/workflows/size.yml` comments the change on every pull request. Coverage goes to [Codecov](https://codecov.io/gh/jantursky/vue-pptx-document) from CI. Coverage has minimum thresholds, so `bun run check` fails if they drop.
 
 Tests come in seven layers:
 

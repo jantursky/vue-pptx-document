@@ -17,7 +17,7 @@
     "build": "bun run build:lib && bun run --filter example build",
     "build:docs": "bun run build:lib && bun run --filter docs build",
     "build:lib": "bun run --filter vue-pptx-document build",
-    "lint:package": "bun run --filter vue-pptx-document lint:package",
+    "lint:package": "bun run --filter vue-pptx-document lint:package && bun run --filter nuxt-vue-pptx lint:package",
     "test": "bun run --filter vue-pptx-document test",
     "test:coverage": "bun run --filter vue-pptx-document test:coverage",
     "test:browser": "bun run --filter vue-pptx-document test:browser",
@@ -31,7 +31,8 @@
     "format:check": "prettier --check .",
     "check": "node scripts/samples.js --check && bun run format:check && bun run lint && bun run typecheck && bun run test:coverage",
     "sync:samples": "node scripts/samples.js",
-    "screenshots": "node scripts/screenshots.js"
+    "screenshots": "node scripts/screenshots.js",
+    "test:nuxt": "bun run --filter nuxt-vue-pptx test"
   },
   "devDependencies": {
     "@eslint/js": "^10",

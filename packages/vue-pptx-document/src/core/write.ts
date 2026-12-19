@@ -157,12 +157,15 @@ const NAMES: Record<SlideObject['kind'], string> = {
 }
 
 /** Builds a PptxGenJS presentation from the model. */
-export const toPptxGenJS = async (model: DeckModel, options: DiagnosticOptions = {}): Promise<Pptx> => {
+export const toPptxGenJS = async (
+  model: DeckModel,
+  options: DiagnosticOptions & RenderControls = {},
+): Promise<Pptx> => {
   const PptxGenJS = await loadPptxGenJS()
-  return inContext(createContext(options), () => build(new PptxGenJS(), model))
+  return inContext(createContext(options), () => build(new PptxGenJS(), model, options))
 }
 
-const build = (deck: Pptx, model: DeckModel): Pptx => {
+const build = (deck: Pptx, model: DeckModel, controls: RenderControls): Pptx => {
   const writing: Writing = { patches: [], ...(model.lang ? { lang: model.lang } : {}) }
   pending.set(deck, writing.patches)
   if (model.layout.name === 'CUSTOM') {
@@ -198,7 +201,11 @@ const build = (deck: Pptx, model: DeckModel): Pptx => {
   }
 
   const sections = new Set<string>()
-  model.slides.forEach((model_, index) => at({ slide: index + 1 }, () => addSlide(model_)))
+  model.slides.forEach((model_, index) => {
+    controls.signal?.throwIfAborted()
+    at({ slide: index + 1 }, () => addSlide(model_))
+    controls.onProgress?.({ done: index + 1, total: model.slides.length })
+  })
   return deck
 
   function addSlide(model_: SlideModel): void {
@@ -210,6 +217,11 @@ const build = (deck: Pptx, model: DeckModel): Pptx => {
       ...(model_.master ? { masterName: model_.master } : {}),
       ...(model_.section ? { sectionTitle: model_.section } : {}),
     })
+    // PptxGenJS names every slide "Slide N" in `p:cSld name`, which would read back as a title. Set the
+    // name to the slide's title, or to nothing: an empty name writes a plain <p:cSld>. Its slide name
+    // field is private, but it is the only place PptxGenJS takes the name from.
+    // PptxGenJS doesn't escape the name, so it's escaped here.
+    Object.assign(slide, { _name: escapeXml(model_.title ?? '') })
     const bg = background(model_.background)
     if (bg) slide.background = bg
     if (model_.color) slide.color = model_.color
@@ -222,10 +234,25 @@ const build = (deck: Pptx, model: DeckModel): Pptx => {
 
 export type OutputType = 'blob' | 'arraybuffer' | 'uint8array' | 'base64' | 'nodebuffer'
 
+/** How far a render has got: slides added to the file so far, out of the deck's slides. */
+export interface RenderProgress {
+  done: number
+  total: number
+}
+
 export interface WriteOptions extends DiagnosticOptions, SourceOptions {
   /** Deflate the zip. On by default; turn it off for faster writes of large decks. */
   compression?: boolean
+  /**
+   * Cancels the render. Pending image loads are aborted and the render rejects with the signal's
+   * reason. PptxGenJS can't stop mid-write, so an abort that comes then is honored when it returns.
+   */
+  signal?: AbortSignal
+  /** Called after each slide is added to the file. */
+  onProgress?: (progress: RenderProgress) => void
 }
+
+type RenderControls = Pick<WriteOptions, 'signal' | 'onProgress'>
 
 /**
  * PptxGenJS reads images and media while it writes the zip, so its errors don't say which object
@@ -319,16 +346,27 @@ const finalize = async (
 }
 
 export const writeModel = async (model: DeckModel, outputType: OutputType, options: WriteOptions = {}) => {
-  const { compression, loadImage, allowFiles, ...diagnostics } = options
-  const loaded = await loadSources(model, { ...diagnostics, loadImage, allowFiles })
-  const deck = await toPptxGenJS(loaded, diagnostics)
+  const { compression, loadImage, allowFiles, imageFetch, signal, onProgress, ...diagnostics } = options
+  const loaded = await loadSources(model, { ...diagnostics, loadImage, allowFiles, imageFetch, signal })
+  const deck = await toPptxGenJS(loaded, { ...diagnostics, signal, onProgress })
   const patches = pending.get(deck) ?? []
   const core = CORE_FIELDS.some(([, key]) => model.meta[key] !== undefined) ? model.meta : undefined
   try {
-    if (patches.length === 0 && !core) return await deck.write({ outputType, compression: compression ?? true })
-    const bytes = (await deck.write({ outputType: 'uint8array', compression: compression ?? true })) as Uint8Array
-    return await finalize(bytes, patches, outputType, compression ?? true, core)
+    const output =
+      patches.length === 0 && !core
+        ? await deck.write({ outputType, compression: compression ?? true })
+        : await finalize(
+            (await deck.write({ outputType: 'uint8array', compression: compression ?? true })) as Uint8Array,
+            patches,
+            outputType,
+            compression ?? true,
+            core,
+          )
+    signal?.throwIfAborted()
+    return output
   } catch (error) {
+    // An abort is the caller's doing, not a broken source, so it isn't located as one.
+    if (signal?.aborted) throw signal.reason
     throw locateSource(error, model)
   }
 }

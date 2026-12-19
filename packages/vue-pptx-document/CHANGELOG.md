@@ -4,6 +4,29 @@ All notable changes to `vue-pptx-document` are listed here. The format follows [
 
 ## [Unreleased]
 
+### Added
+
+- `imageFetch` in the write options sets the timeout (10 s by default), the size limit (10 MB) and the request `headers` for pictures that are loaded from a URL.
+- `signal` and `onProgress` in the write options. `signal` cancels a write: pending image loads are aborted and the write rejects with the signal's reason. `onProgress` reports `{ done, total }` after each slide. `usePptx` returns a `progress` value from 0 to 1 and cancels the previous run when a new one starts or the component unmounts. `<PptxDownloadButton>` cancels its download when it unmounts or on a new click.
+- The `title` prop of `<Slide>` is written to the file as the slide's name (`p:cSld name`), the importer reads it back, and the testing helpers have `slideTitles` to read titles.
+- The testing helpers `findObjects` (charts, images, tables and hyperlinks, by kind), `altTexts`, `notesBySlide` and `documentLanguage`.
+- `vue-pptx-document render <deck> <out.pptx>` in the CLI writes the .pptx of a deck module's default export, for generating files on a server.
+- `showError` on `<PptxDownloadButton>` shows a failed download's message next to the button, in the same `role="alert"`. The `error` slot replaces the message. Without either, the failure is still announced to screen readers but visually hidden, as before.
+- `navigable` on `<Preview>`: each slide is a tab stop, and the arrow keys, Page Up, Page Down, Home and End move between slides. Focusing a slide draws it when `lazy` is on.
+- A visually hidden status line on `<Preview>` (`role="status"`) reads "N slides ready" when the deck is ready.
+- `altText` on `<Shape>` and `<Media>`. In the preview, a described shape is an image with that label, an undescribed shape is hidden from assistive technology, and players are labeled "Video" or "Audio" by default. The file doesn't get these descriptions.
+- The preview gives each slide the deck's `lang`, and `dir="rtl"` when the deck is `rtl`. A deck with neither has neither attribute.
+
+### Changed
+
+- The chart code loads on the first slide that has a chart, not with the preview. Slides without charts draw while it loads, and the placeholder keeps their layout. The preview's bundle no longer includes the chart code.
+- Size budgets: the main entry's budget is 31 kB gzipped (was 30.5 kB; it measures 30.9 kB), and the preview components' budget is 30 kB (was 29.5 kB; it measures 29.6 kB).
+
+### Fixed
+
+- A linked picture with no `alt-text` takes its name from the link: the tooltip, else the address.
+- The types of `vue-pptx-document/import` and `vue-pptx-document/testing` resolve under `moduleResolution: node` too, through `typesVersions`.
+
 ## [1.5.0] - 2026-11-25
 
 ### Added

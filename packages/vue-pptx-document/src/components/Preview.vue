@@ -6,6 +6,7 @@ import type { PptxWarning } from '../core/diagnostics'
 import type { DeckModel } from '../core/model'
 import type { DocumentProps } from '../core/props'
 import SlidePreview from './SlidePreview.vue'
+import { VISUALLY_HIDDEN } from './visually-hidden'
 
 const props = withDefaults(
   defineProps<{
@@ -26,6 +27,11 @@ const props = withDefaults(
     label?: string
     /** Receives each warning, as `@warn`. Without it, warnings go to the console. */
     onWarn?: (warning: PptxWarning) => void
+    /**
+     * Each slide is a tab stop. Arrow keys, Page keys, Home and End move between slides, and a slide
+     * that gets focus is drawn at once. Off by default, so the preview adds no tab stops.
+     */
+    navigable?: boolean
   }>(),
   {
     documentProps: undefined,
@@ -35,6 +41,7 @@ const props = withDefaults(
     lazy: true,
     label: 'Presentation preview',
     onWarn: undefined,
+    navigable: false,
   },
 )
 
@@ -84,6 +91,48 @@ const revealAll = (): void => {
   everything.value = true
 }
 
+const reveal = (index: number): void => {
+  if (!shown.value.has(index)) shown.value = new Set([...shown.value, index])
+}
+
+// Focusing a slide draws it first, so the keyboard never lands on an empty box.
+const focusSlide = (index: number): void => {
+  reveal(index)
+  const element = elements.get(index)
+  if (element instanceof HTMLElement) element.focus()
+}
+
+const onKeydown = (event: KeyboardEvent): void => {
+  if (!props.navigable) return
+  const figure = (event.target as Element).closest('[data-pptx-preview-slide]')
+  const current = figure ? indexOf.get(figure) : undefined
+  if (current === undefined) return
+  const position = indexes.value.indexOf(current)
+  const last = indexes.value.length - 1
+  let next: number
+  switch (event.key) {
+    case 'ArrowDown':
+    case 'PageDown':
+      next = Math.min(position + 1, last)
+      break
+    case 'ArrowUp':
+    case 'PageUp':
+      next = Math.max(position - 1, 0)
+      break
+    case 'Home':
+      next = 0
+      break
+    case 'End':
+      next = last
+      break
+    default:
+      return
+  }
+  event.preventDefault()
+  const target = indexes.value[next]
+  if (target !== undefined) focusSlide(target)
+}
+
 onMounted(() => {
   if (!props.lazy || !canObserve) return
   observer = new IntersectionObserver(
@@ -117,7 +166,11 @@ onBeforeUnmount(() => {
     :data-loading="loading ? '' : undefined"
     :aria-label="label"
     :aria-busy="loading ? 'true' : undefined"
+    @keydown="onKeydown"
   >
+    <p v-if="model && !loading" role="status" aria-live="polite" data-pptx-preview-status :style="VISUALLY_HIDDEN">
+      {{ indexes.length }} slides ready
+    </p>
     <slot v-if="error" name="error" :error="error">
       <p role="alert" data-pptx-preview-error>{{ error instanceof Error ? error.message : String(error) }}</p>
     </slot>
@@ -127,7 +180,9 @@ onBeforeUnmount(() => {
         :key="index"
         :ref="(element) => track(index, element)"
         data-pptx-preview-slide
+        :tabindex="navigable ? 0 : undefined"
         :style="{ margin: 0 }"
+        @focusin="reveal(index)"
       >
         <div
           :style="{

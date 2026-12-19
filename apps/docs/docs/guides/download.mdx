@@ -20,11 +20,12 @@ Renders a `<button>` that builds the file when it's clicked and saves it:
 <PptxDownloadButton :document="ReportDeck" :document-props="{ rows, quarter }" file-name="quarterly-review.pptx" />
 ```
 
-| prop             | default               |                                           |
-| ---------------- | --------------------- | ----------------------------------------- |
-| `document`       | required              | The presentation component.               |
-| `document-props` | `undefined`           | Its props, read at the time of the click. |
-| `file-name`      | `'presentation.pptx'` | The name the browser saves the file as.   |
+| prop             | default               |                                                               |
+| ---------------- | --------------------- | ------------------------------------------------------------- |
+| `document`       | required              | The presentation component.                                   |
+| `document-props` | `undefined`           | Its props, read at the time of the click.                     |
+| `file-name`      | `'presentation.pptx'` | The name the browser saves the file as.                       |
+| `show-error`     | `false`               | Show a failure message next to the button. Hidden by default. |
 
 | event   | payload |                                  |
 | ------- | ------- | -------------------------------- |
@@ -36,6 +37,16 @@ The default slot receives `{ loading, error }` and falls back to "Download PPTX"
 ```vue
 <PptxDownloadButton :document="HelloDeck" :document-props="{ name }" @done="(blob) => console.log(blob.size)">
   <template #default="{ loading }">{{ loading ? 'Building…' : 'Get the deck' }}</template>
+</PptxDownloadButton>
+```
+
+A failure is announced in a `role="alert"`. It stays visually hidden unless you set `show-error`, or give the button an `error` slot, which replaces the message and receives `{ error, message }`:
+
+```vue
+<PptxDownloadButton :document="HelloDeck" show-error />
+
+<PptxDownloadButton :document="HelloDeck">
+  <template #error="{ message }">Could not save the deck: {{ message }}</template>
 </PptxDownloadButton>
 ```
 
@@ -111,6 +122,8 @@ const { blob, url, loading, error } = usePptx(HelloDeck, props, { debounce: 400 
 | `strict`      | `false` | Fail the render on the first warning; the error lands in `error`.               |
 
 It returns read-only refs `blob`, `url`, `loading`, `error` and `warnings` (those of the latest finished render), and `update()`, which renders now and resolves to the new Blob (or `null` when it failed). Rendering starts on mount, so server-side rendering of the page never runs PptxGenJS. A replaced URL stays valid for 10 seconds so a download still reading it can finish, and every URL is revoked when the component unmounts.
+
+A render that is still running is cancelled when a newer one starts or the component unmounts, so a slow image can't finish for a deck nobody is looking at. `progress` runs from 0 to 1 over the render, counting the slides as they're added to the file; the final zip step isn't counted, so the value reaches 1 before the file is ready.
 
 With `auto: false`, nothing renders until you ask:
 

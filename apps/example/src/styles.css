@@ -1283,3 +1283,21 @@ textarea {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Touch targets: 44 px on coarse pointers (phones, tablets), per WCAG 2.5.8 and common platform guidance. */
+@media (pointer: coarse) {
+  .button,
+  .button-small,
+  .theme-toggle,
+  .icon-button,
+  .tabs [role='tab'],
+  .source-bar [role='tab'] {
+    min-height: 44px;
+  }
+
+  input:not([type='range']):not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 44px;
+  }
+}

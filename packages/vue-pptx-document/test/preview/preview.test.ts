@@ -5,6 +5,7 @@ import { defineComponent, h } from 'vue'
 import {
   Chart,
   Image,
+  Media,
   Paragraph,
   Preview,
   Presentation,
@@ -18,11 +19,16 @@ import {
 import type { ChartName } from '../../src'
 import { formatNumber, niceScale } from '../../src/preview/chart'
 import { isKnownShape, shapePath } from '../../src/preview/shapes'
-import { singleSlide } from '../fixtures'
+import { chartsDrawn, singleSlide } from '../fixtures'
+
+const PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
 
 const draw = async (children: () => unknown) => {
   const model = await renderToModel(singleSlide(children as never))
-  return mount(SlidePreview, { props: { model, index: 0 } })
+  const wrapper = mount(SlidePreview, { props: { model, index: 0 } })
+  await chartsDrawn(wrapper)
+  return wrapper
 }
 
 const series = [
@@ -293,8 +299,6 @@ describe('accessible preview', () => {
   })
 
   it('prefers the described alt text and hides images without any', async () => {
-    const PNG =
-      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
     const wrapper = await draw(() => [
       h(Chart, { type: 'bar', x: 0, y: 0, w: 4, h: 2, altText: 'Sales by quarter', data: series }),
       h(Image, { src: PNG, x: 0, y: 3, w: 1, h: 1 }),
@@ -305,5 +309,53 @@ describe('accessible preview', () => {
     expect(bare!.attributes('aria-hidden')).toBe('true')
     expect(described!.attributes()).toMatchObject({ alt: 'Logo' })
     expect(described!.attributes('aria-hidden')).toBeUndefined()
+  })
+
+  it('labels described shapes and hides undescribed ones', async () => {
+    const wrapper = await draw(() => [
+      h(Shape, { type: 'rect', x: 0, y: 0, w: 1, h: 1, fill: '#FF0000' }),
+      h(Shape, { type: 'ellipse', x: 2, y: 0, w: 1, h: 1, fill: '#00FF00', altText: 'Green dot' }),
+    ])
+    const [bare, described] = wrapper.findAll('[data-pptx-object="shape"]')
+    expect(bare!.attributes('aria-hidden')).toBe('true')
+    expect(described!.attributes()).toMatchObject({ role: 'img', 'aria-label': 'Green dot' })
+    expect(described!.attributes('aria-hidden')).toBeUndefined()
+  })
+
+  it('gives a linked image without alt text the name of its link', async () => {
+    const wrapper = await draw(() => [
+      h(Image, { src: PNG, x: 0, y: 0, w: 1, h: 1, href: 'https://example.com/' }),
+      h(Image, { src: PNG, x: 2, y: 0, w: 1, h: 1, hyperlink: { url: 'https://example.org/', tooltip: 'Docs' } }),
+      h(Image, { src: PNG, x: 4, y: 0, w: 1, h: 1, href: 'https://example.net/', altText: 'Cover' }),
+    ])
+    const [first, second, third] = wrapper.findAll('a img')
+    expect(first!.attributes('alt')).toBe('https://example.com/')
+    expect(second!.attributes('alt')).toBe('Docs')
+    expect(third!.attributes('alt')).toBe('Cover')
+    for (const image of [first!, second!, third!]) expect(image.attributes('aria-hidden')).toBeUndefined()
+  })
+
+  it('sets the language and direction of each slide from the deck', async () => {
+    const mountDeck = async (props: Record<string, unknown>) => {
+      const model = await renderToModel(
+        defineComponent(() => () => h(Presentation, props, () => h(Slide, null, () => []))),
+      )
+      return mount(SlidePreview, { props: { model, index: 0 } })
+    }
+    const arabic = await mountDeck({ lang: 'ar', rtl: true })
+    expect(arabic.find('[data-pptx-slide]').attributes()).toMatchObject({ lang: 'ar', dir: 'rtl' })
+    const plain = await mountDeck({})
+    expect(plain.find('[data-pptx-slide]').attributes('lang')).toBeUndefined()
+    expect(plain.find('[data-pptx-slide]').attributes('dir')).toBeUndefined()
+  })
+
+  it('labels media players, using altText when given', async () => {
+    const wrapper = await draw(() => [
+      h(Media, { type: 'video', x: 0, y: 0, w: 2, h: 2, src: 'https://example.com/a.mp4' }),
+      h(Media, { type: 'audio', x: 2, y: 0, w: 2, h: 1, src: 'https://example.com/a.mp3', altText: 'Theme song' }),
+    ])
+    const [video, audio] = wrapper.findAll('video, audio')
+    expect(video!.attributes('aria-label')).toBe('Video')
+    expect(audio!.attributes('aria-label')).toBe('Theme song')
   })
 })

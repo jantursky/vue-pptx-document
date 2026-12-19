@@ -61,6 +61,18 @@ export default defineEventHandler(async (event) => {
 
 In pages, `usePptx()` and `<Preview>` start on mount, so server rendering a page that contains them never runs the layout or PptxGenJS.
 
+### The nuxt-vue-pptx module
+
+`nuxt-vue-pptx` registers `<Preview>`, `<SlidePreview>` and `<PptxDownloadButton>` as client-only components and auto-imports `usePptx` and `useSlides`. Add it to `modules` in `nuxt.config.ts`:
+
+```ts nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['nuxt-vue-pptx'],
+})
+```
+
+On the server, the preview and the download button render as empty placeholders, so their markup and PptxGenJS stay out of the server render. The module's `prefix` option adds a prefix to the component names, for example `VuePptxPreview`.
+
 ## Images in Node
 
 In Node, an `<Image>` `src` may be a file path, besides a URL or a data URI. Paths resolve against the process's working directory. Every picture, background and media cover is loaded before PptxGenJS writes the file: http(s) URLs are fetched with a 10 second timeout and a 10 MB cap, and only a successful `image/*` response is used; anything else is read from disk. An image that can't be loaded is left out with a `load-failed` warning, or rejects the render with `strict: true`.

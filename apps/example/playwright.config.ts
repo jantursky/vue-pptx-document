@@ -16,6 +16,9 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    // A phone viewport with touch input, for the accessibility checks only: the touch target rules
+    // and the stacked layout are what changes there.
+    { name: 'phone-chromium', use: { ...devices['Pixel 5'] }, testMatch: /a11y\.spec\.ts/ },
   ],
   webServer: {
     command: `bunx vite preview --port ${port} --strictPort`,

@@ -1,6 +1,6 @@
 import JSZip from 'jszip'
 
-import type { DeckModel, SlideObject, TextRun } from '../core/model'
+import type { ChartSeries, DeckModel, SlideObject, TableCellModel, TextRun } from '../core/model'
 import { parsePptx, type ParseOptions, type PptxInput } from '../import/parse'
 import { all, attr, child, parseXml } from '../import/xml'
 
@@ -141,4 +141,91 @@ export const toOutline = (deck: Pick<PptxReadout, 'model' | 'slides'>): string =
     if (notes) lines.push(`  notes: ${notes.replace(/\n/g, '\\n')}`)
   }
   return lines.join('\n')
+}
+
+/** A slide object found by `findObjects`, with what a test usually asserts about it. */
+export type FoundObject =
+  | { slide: number; kind: 'chart'; title?: string; type: string; series: ChartSeries[] }
+  | { slide: number; kind: 'image'; src: string; altText?: string }
+  | { slide: number; kind: 'table'; rows: string[][] }
+  | { slide: number; kind: 'hyperlink'; text: string; url: string }
+
+export type FoundKind = FoundObject['kind']
+
+const cellText = (cell: TableCellModel): string =>
+  typeof cell.text === 'string' ? cell.text : runsText(cell.text ?? [])
+
+/** The links in a text box or a table cell: each run with a URL, and the box's own link. */
+const linksIn = (object: SlideObject): { text: string; url: string }[] => {
+  const links: { text: string; url: string }[] = []
+  const boxUrl = (object.options as { hyperlink?: { url?: string } }).hyperlink?.url
+  const runLinks = (runs: TextRun[]): void => {
+    for (const run of runs) {
+      const url = run.options?.hyperlink?.url ?? boxUrl
+      if (url && run.text) links.push({ text: run.text, url })
+    }
+  }
+  if (object.kind === 'text') runLinks(object.runs)
+  if (object.kind === 'table')
+    for (const row of object.rows) for (const cell of row) if (Array.isArray(cell.text)) runLinks(cell.text)
+  return links
+}
+
+/**
+ * The objects of one kind across the deck, in slide order: charts with their series, pictures with
+ * their source and alt text, tables as rows of text, and hyperlinks as text and URL. An unknown kind
+ * finds nothing.
+ */
+export const findObjects = (deck: Pick<PptxReadout, 'model'>, kind: FoundKind): FoundObject[] => {
+  const found: FoundObject[] = []
+  for (const [index, slide] of deck.model.slides.entries()) {
+    const number = index + 1
+    for (const object of slide.objects) {
+      if (kind === 'chart' && object.kind === 'chart') {
+        const title = (object.options as { title?: string }).title
+        found.push({
+          slide: number,
+          kind,
+          ...(title === undefined ? {} : { title }),
+          type: typeof object.type === 'string' ? object.type : 'combo',
+          series: object.data,
+        })
+      } else if (kind === 'image' && object.kind === 'image') {
+        const altText = (object.options as { altText?: string }).altText
+        found.push({ slide: number, kind, src: object.src, ...(altText === undefined ? {} : { altText }) })
+      } else if (kind === 'table' && object.kind === 'table') {
+        found.push({ slide: number, kind, rows: object.rows.map((row) => row.map(cellText)) })
+      } else if (kind === 'hyperlink') {
+        for (const link of linksIn(object)) found.push({ slide: number, kind, ...link })
+      }
+    }
+  }
+  return found
+}
+
+/** The alt text of each picture that has one, by slide. */
+/** The title of each slide, by 1-based number, as the file's `p:cSld name` gives it. Empty when it has none. */
+export const slideTitles = (deck: Pick<PptxReadout, 'model'>): { slide: number; title: string }[] =>
+  deck.model.slides.map((slide, index) => ({ slide: index + 1, title: slide.title ?? '' }))
+
+export const altTexts = (deck: Pick<PptxReadout, 'model'>): { slide: number; text: string }[] =>
+  findObjects(deck, 'image').flatMap((object) =>
+    object.kind === 'image' && object.altText !== undefined ? [{ slide: object.slide, text: object.altText }] : [],
+  )
+
+/** The speaker notes that are not empty, by slide number. */
+export const notesBySlide = (deck: Pick<PptxReadout, 'slides'>): { slide: number; text: string }[] =>
+  deck.slides.flatMap((slide, index) => (slide.notes ? [{ slide: index + 1, text: slide.notes }] : []))
+
+/**
+ * The document language: the deck's `lang` when the model has one, otherwise the first `lang` that
+ * the slides write on a run or a default text style.
+ */
+export const documentLanguage = (deck: Pick<PptxReadout, 'model' | 'slides'>): string | undefined => {
+  if (deck.model.lang) return deck.model.lang
+  for (const slide of deck.slides) {
+    const language = /<a:(?:rPr|defRPr)\b[^>]*\slang="([^"]+)"/.exec(slide.xml)?.[1]
+    if (language) return language
+  }
+  return undefined
 }

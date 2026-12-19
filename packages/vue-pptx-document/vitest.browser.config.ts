@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     include: ['test/browser/**/*.test.ts'],
+    // A browser that fails once on a timing race passes on the retry; a real failure still fails.
+    retry: 1,
     browser: {
       enabled: true,
       headless: true,

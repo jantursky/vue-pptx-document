@@ -16,6 +16,9 @@ export default defineConfig(
       'apps/docs/.blume-verify/**',
       '**/test-results/**',
       '**/playwright-report/**',
+      '**/.nuxt/**',
+      '**/.output/**',
+      'packages/nuxt-vue-pptx/test/fixture/**',
     ],
   },
 
