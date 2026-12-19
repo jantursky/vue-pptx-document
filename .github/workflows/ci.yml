@@ -35,7 +35,7 @@ jobs:
       - name: Test with coverage
         run: bun run test:coverage
       - name: Test the repository scripts
-        run: node --test scripts/changelog-check.test.js
+        run: node --test scripts/changelog-check.test.js scripts/trim-define-component.test.js
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() }}
         uses: codecov/codecov-action@v7

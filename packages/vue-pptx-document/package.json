@@ -76,7 +76,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && size-limit",
+    "build": "vite build && node scripts/trim-define-component.js && size-limit",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",

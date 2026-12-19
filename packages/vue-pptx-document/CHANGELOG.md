@@ -24,6 +24,7 @@ All notable changes to `vue-pptx-document` are listed here. The format follows [
 
 ### Fixed
 
+- The types work with Vue 3.5.0 as well as newer 3.5 releases: the generated declarations no longer use a type argument that only newer Vue has.
 - A linked picture with no `alt-text` takes its name from the link: the tooltip, else the address.
 - The types of `vue-pptx-document/import` and `vue-pptx-document/testing` resolve under `moduleResolution: node` too, through `typesVersions`.
 
