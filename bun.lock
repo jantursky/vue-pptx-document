@@ -65,12 +65,12 @@
       },
       "peerDependencies": {
         "nuxt": "^4.0.0",
-        "vue-pptx-document": "workspace:*",
+        "vue-pptx-document": "^1.12.0",
       },
     },
     "packages/vue-pptx-document": {
       "name": "vue-pptx-document",
-      "version": "1.5.0",
+      "version": "1.12.0",
       "bin": {
         "vue-pptx-document": "dist/cli.js",
       },
