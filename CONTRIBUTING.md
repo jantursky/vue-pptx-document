@@ -87,7 +87,9 @@ Run it before and after a change to `src/core/measure.ts`, `resolve.ts` or the p
 2. Set the same version in `packages/vue-pptx-document/package.json`, and merge through a pull request.
 3. Wait for CI to pass on that commit, then tag it with `x.y.z` (or `vx.y.z`) and push the tag.
 
-The release workflow refuses to publish a tag whose commit is not on `main` or has no successful CI run, and a tag whose changelog has no section for the version, entries still under `[Unreleased]`, or stale compare links. To release a tag pushed earlier, run the workflow by hand with `workflow_dispatch`. A pull request that changes the library's source needs an entry under `[Unreleased]`, or the `skip-changelog` label when the change is invisible to users, such as CI or tooling only.
+The release workflow refuses to publish a tag whose commit is not on `main` or has no successful CI run, and a tag whose changelog has no section for the version, entries still under `[Unreleased]`, or stale compare links. To release a tag pushed earlier, run the workflow by hand with `workflow_dispatch`. `nuxt-vue-pptx` has its own changelog (`packages/nuxt-vue-pptx/CHANGELOG.md`) and its own tags. Tag the version as `nuxt-x.y.z`; `.github/workflows/release-nuxt.yml` checks the package version and its changelog section, then publishes it. Its peer range on `vue-pptx-document` must name the version it was tested with.
+
+A pull request that changes the library's source needs an entry under `[Unreleased]`, or the `skip-changelog` label when the change is invisible to users, such as CI or tooling only.
 
 ## Conventions
 
